@@ -124,6 +124,12 @@ void Value::set_data(char *data, int length)
       value_.float_value_ = *(float *)data;
       length_             = length;
     } break;
+    // New date type handling
+    case AttrType::DATES: {
+      value_.int_value_ = *reinterpret_cast<int32_t *>(data);
+      length_           = sizeof(int32_t);
+    } break;
+
     case AttrType::BOOLEANS: {
       value_.bool_value_ = *(int *)data != 0;
       length_            = length;
@@ -200,6 +206,11 @@ void Value::set_value(const Value &value)
     case AttrType::FLOATS: {
       set_float(value.get_float());
     } break;
+    // New date type handling
+    case AttrType::DATES: {
+      set_date(value.get_date());
+    } break;
+
     case AttrType::CHARS: {
       set_string(value.get_string().c_str());
     } break;
@@ -220,6 +231,21 @@ void Value::set_string_from_other(const Value &other)
     memcpy(this->value_.pointer_value_, other.value_.pointer_value_, this->length_);
     this->value_.pointer_value_[this->length_] = '\0';
   }
+}
+
+// 新添加的date类型相关接口
+void Value::set_date(int32_t days)
+{
+  reset();
+  attr_type_        = AttrType::DATES;
+  value_.int_value_ = days;
+  length_           = sizeof(int32_t);
+}
+
+int32_t Value::get_date() const
+{
+  ASSERT(attr_type_ == AttrType::DATES, "attr type is not date");
+  return value_.int_value_;
 }
 
 char *Value::data() const
@@ -264,6 +290,11 @@ int Value::get_int() const
     case AttrType::FLOATS: {
       return (int)(value_.float_value_);
     }
+    // New date type handling
+    case AttrType::DATES: {
+      return value_.int_value_;
+    }
+
     case AttrType::BOOLEANS: {
       return (int)(value_.bool_value_);
     }
@@ -292,6 +323,11 @@ float Value::get_float() const
     case AttrType::FLOATS: {
       return value_.float_value_;
     } break;
+    // New date type handling
+    case AttrType::DATES: {
+      return static_cast<float>(value_.int_value_);
+    } break;
+
     case AttrType::BOOLEANS: {
       return float(value_.bool_value_);
     } break;
@@ -339,6 +375,11 @@ bool Value::get_boolean() const
       float val = value_.float_value_;
       return val >= EPSILON || val <= -EPSILON;
     } break;
+    // New date type handling
+    case AttrType::DATES: {
+      return value_.int_value_ != 0;
+    } break;
+
     case AttrType::BOOLEANS: {
       return value_.bool_value_;
     } break;

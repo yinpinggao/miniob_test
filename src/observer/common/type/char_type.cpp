@@ -30,6 +30,17 @@ RC CharType::cast_to(const Value &val, AttrType type, Value &result) const
 {
   switch (type) {
     default: return RC::UNIMPLEMENTED;
+    // 增加日期通道
+    case AttrType::DATES: {
+      Value parsed;
+      // 复用 DateType 的解析逻辑
+      string data = val.get_string();
+      RC     rc   = DataType::type_instance(AttrType::DATES)->set_value_from_str(parsed, data);
+      if (OB_SUCC(rc)) {
+        result = std::move(parsed);
+      }
+      return rc;
+    }
   }
   return RC::SUCCESS;
 }

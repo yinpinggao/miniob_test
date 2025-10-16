@@ -33,6 +33,7 @@ public:
   friend class DataType;
   friend class IntegerType;
   friend class FloatType;
+  friend class DateType;
   friend class BooleanType;
   friend class CharType;
   friend class VectorType;
@@ -119,6 +120,10 @@ public:
   void set_string(const char *s, int len = 0);
   void set_empty_string(int len);
   void set_string_from_other(const Value &other);
+
+  //新添加的date类型相关接口
+  void set_date(int32_t days);
+  int32_t get_date() const;
 
 private:
   AttrType attr_type_ = AttrType::UNDEFINED;

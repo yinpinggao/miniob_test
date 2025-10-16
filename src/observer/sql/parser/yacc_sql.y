@@ -66,6 +66,7 @@ UnboundAggregateExpr *create_aggregate_expression(const char *aggregate_name,
 %token  SEMICOLON
         BY
         CREATE
+        DATE_T
         DROP
         GROUP
         TABLE
@@ -361,18 +362,21 @@ attr_def:
     ID type LBRACE number RBRACE 
     {
       $$ = new AttrInfoSqlNode;
-      $$->type = (AttrType)$2;
-      $$->name = $1;
-      $$->length = $4;
+      const AttrType attr_type = static_cast<AttrType>($2);
+      $$->type   = attr_type;
+      $$->name   = $1;
+      $$->length = (attr_type == AttrType::DATES ? sizeof(int32_t) : $4);
     }
     | ID type
     {
       $$ = new AttrInfoSqlNode;
-      $$->type = (AttrType)$2;
-      $$->name = $1;
-      $$->length = 4;
+      const AttrType attr_type = static_cast<AttrType>($2);
+      $$->type   = attr_type;
+      $$->name   = $1;
+      $$->length = (attr_type == AttrType::DATES ? sizeof(int32_t) : 4);
     }
     ;
+
 number:
     NUMBER {$$ = $1;}
     ;
@@ -381,6 +385,7 @@ type:
     | STRING_T { $$ = static_cast<int>(AttrType::CHARS); }
     | FLOAT_T  { $$ = static_cast<int>(AttrType::FLOATS); }
     | VECTOR_T { $$ = static_cast<int>(AttrType::VECTORS); }
+    | DATE_T { $$ = static_cast<int>(AttrType::DATES); }
     ;
 primary_key:
     /* empty */

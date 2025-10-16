@@ -35,26 +35,7 @@ DefaultConditionFilter::DefaultConditionFilter()
   right_.attr_offset = 0;
 }
 DefaultConditionFilter::~DefaultConditionFilter() {}
-
-RC DefaultConditionFilter::init(const ConDesc &left, const ConDesc &right, AttrType attr_type, CompOp comp_op)
-{
-  if (attr_type <= AttrType::UNDEFINED || attr_type >= AttrType::MAXTYPE) {
-    LOG_ERROR("Invalid condition with unsupported attribute type: %d", attr_type);
-    return RC::INVALID_ARGUMENT;
-  }
-
-  if (comp_op < EQUAL_TO || comp_op >= NO_OP) {
-    LOG_ERROR("Invalid condition with unsupported compare operation: %d", comp_op);
-    return RC::INVALID_ARGUMENT;
-  }
-
-  left_      = left;
-  right_     = right;
-  attr_type_ = attr_type;
-  comp_op_   = comp_op;
-  return RC::SUCCESS;
-}
-
+// 初始化 新增的 这里逻辑比较复杂 仔细看看
 RC DefaultConditionFilter::init(Table &table, const ConditionSqlNode &condition)
 {
   const TableMeta &table_meta = table.table_meta();
@@ -77,7 +58,7 @@ RC DefaultConditionFilter::init(Table &table, const ConditionSqlNode &condition)
     type_left = field_left->type();
   } else {
     left.is_attr = false;
-    left.value   = condition.left_value;  // 校验type 或者转换类型
+    left.value   = condition.left_value;
     type_left    = condition.left_value.attr_type();
 
     left.attr_length = 0;
@@ -103,15 +84,44 @@ RC DefaultConditionFilter::init(Table &table, const ConditionSqlNode &condition)
     right.attr_offset = 0;
   }
 
-  // 校验和转换
-  //  if (!field_type_compare_compatible_table[type_left][type_right]) {
-  //    // 不能比较的两个字段， 要把信息传给客户端
-  //    return RC::SCHEMA_FIELD_TYPE_MISMATCH;
-  //  }
-  // NOTE：这里没有实现不同类型的数据比较，比如整数跟浮点数之间的对比
-  // 但是选手们还是要实现。这个功能在预选赛中会出现
+  auto cast_const_to = [](ConDesc &desc, AttrType target_type) -> RC {
+    Value casted;
+    RC    rc = Value::cast_to(desc.value, target_type, casted);
+    if (rc != RC::SUCCESS) {
+      return rc;
+    }
+    desc.value = std::move(casted);
+    return RC::SUCCESS;
+  };
+
   if (type_left != type_right) {
-    return RC::SCHEMA_FIELD_TYPE_MISMATCH;
+    RC cast_rc = RC::SUCCESS;
+    if (left.is_attr && !right.is_attr) {
+      cast_rc = cast_const_to(right, type_left);
+      if (OB_FAIL(cast_rc)) {
+        return RC::SCHEMA_FIELD_TYPE_MISMATCH;
+      }
+      type_right = type_left;
+    } else if (!left.is_attr && right.is_attr) {
+      cast_rc = cast_const_to(left, type_right);
+      if (OB_FAIL(cast_rc)) {
+        return RC::SCHEMA_FIELD_TYPE_MISMATCH;
+      }
+      type_left = type_right;
+    } else if (!left.is_attr && !right.is_attr) {
+      cast_rc = cast_const_to(right, type_left);
+      if (OB_FAIL(cast_rc)) {
+        cast_rc = cast_const_to(left, type_right);
+        if (OB_FAIL(cast_rc)) {
+          return RC::SCHEMA_FIELD_TYPE_MISMATCH;
+        }
+        type_left = type_right;
+      } else {
+        type_right = type_left;
+      }
+    } else {
+      return RC::SCHEMA_FIELD_TYPE_MISMATCH;
+    }
   }
 
   return init(left, right, type_left, condition.comp);

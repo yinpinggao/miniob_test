@@ -125,6 +125,50 @@ RC Table::create(Db *db, int32_t table_id, const char *path, const char *name, c
   return rc;
 }
 
+// src/observer/storage/table/table.cpp
+RC Table::drop(const char *meta_file_path)
+{
+  if (engine_ != nullptr) {
+    const int index_num = table_meta_.index_num();
+    for (int i = 0; i < index_num; ++i) {
+      const IndexMeta *index_meta = table_meta_.index(i);
+      if (index_meta == nullptr || index_meta->name() == nullptr) {
+        continue;
+      }
+      Index *index = engine_->find_index(index_meta->name());
+      if (index != nullptr) {
+        index->destroy();
+      }
+    }
+    engine_.reset();
+  }
+
+  if (lob_handler_ != nullptr) {
+    lob_handler_->close_file();
+    delete lob_handler_;
+    lob_handler_ = nullptr;
+  }
+
+  BufferPoolManager &bpm       = db_->buffer_pool_manager();
+  const string       data_file = table_data_file(db_->path().c_str(), table_meta_.name());
+  RC                 rc        = bpm.remove_file(data_file.c_str());
+  if (rc != RC::SUCCESS) {
+    LOG_WARN("failed to remove data file %s, rc=%s", data_file.c_str(), strrc(rc));
+  }
+
+  const string lob_file = table_lob_file(db_->path().c_str(), table_meta_.name());
+  if (::remove(lob_file.c_str()) != 0) {
+    LOG_WARN("failed to remove lob file. file=%s, errmsg=%s", lob_file.c_str(), strerror(errno));
+  }
+
+  if (::remove(meta_file_path) != 0) {
+    LOG_ERROR("Failed to delete table meta file. filename=%s, errmsg=%s", meta_file_path, strerror(errno));
+    return RC::INTERNAL;
+  }
+
+  return RC::SUCCESS;
+}
+
 RC Table::open(Db *db, const char *meta_file, const char *base_dir)
 {
   // 加载元数据文件
