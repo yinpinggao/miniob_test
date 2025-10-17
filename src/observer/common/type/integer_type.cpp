@@ -41,10 +41,10 @@ RC IntegerType::cast_to(const Value &val, AttrType type, Value &result) const
 {
   switch (type) {
     case AttrType::FLOATS: {
-      float float_value = val.get_int();
-      result.set_float(float_value);
-      return RC::SUCCESS;
-    }
+    float float_value = val.get_int();
+    result.set_float(float_value);
+    return RC::SUCCESS;
+  }
     case AttrType::DATES: {
       result.set_date(val.get_int());
       return RC::SUCCESS;
